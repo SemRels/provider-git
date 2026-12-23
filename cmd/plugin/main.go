@@ -14,9 +14,16 @@ import (
 	"strings"
 
 	semrelplugin "github.com/SemRels/provider-git/internal/plugin"
+	"github.com/SemRels/semrel-api/sdk"
 )
 
-const pluginSchemaVersion = 1
+const (
+	pluginName          = "provider-git"
+	pluginSchemaVersion = 1
+)
+
+// version is set at build time via -ldflags "-X main.version=...".
+var version = "dev"
 
 type gitClient interface {
 	PushTag(ctx context.Context, tagName, remote string) error
@@ -24,11 +31,13 @@ type gitClient interface {
 }
 
 func main() {
-	_, _ = fmt.Fprintf(os.Stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
-	if err := runWithStreams(context.Background(), os.Getenv, os.Stdout, os.Stderr, semrelplugin.NewClient(semrelplugin.ConfigFromEnv(os.Getenv), semrelplugin.ExecRunner{})); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	sdk.Serve(sdk.Plugin{
+		Name:           pluginName,
+		Version:        version,
+		SchemaVersion:  pluginSchemaVersion,
+		SupportsDryRun: true,
+		Provider:       newProviderServer(),
+	})
 }
 
 func run(ctx context.Context, getenv func(string) string, stdout io.Writer, client gitClient) error {
